@@ -93,18 +93,22 @@ def rank(games):
 
 
 def main():
-    ins = [f for f in os.listdir("/input") if f.endswith(".in")] if os.path.isdir("/input") else []
+    # the sandbox mounts the case at /input and /output; the process driver
+    # hands the same directories over as env vars instead
+    inp = os.environ.get("MAKEFUN_INPUT_DIR", "/input")
+    out = os.environ.get("MAKEFUN_OUTPUT_DIR", "/output")
+    ins = [f for f in os.listdir(inp) if f.endswith(".in")] if os.path.isdir(inp) else []
     if ins:
-        os.makedirs("/output", exist_ok=True)
+        os.makedirs(out, exist_ok=True)
         for f in sorted(ins):
             try:
-                with open(os.path.join("/input", f)) as fh:
+                with open(os.path.join(inp, f)) as fh:
                     snap = json.load(fh)
-                out = {"ranked": rank(snap["games"])}
+                res = {"ranked": rank(snap["games"])}
             except Exception:
-                out = {"ranked": []}
-            with open(os.path.join("/output", f[:-3] + ".out"), "w") as fh:
-                json.dump(out, fh)
+                res = {"ranked": []}
+            with open(os.path.join(out, f[:-3] + ".out"), "w") as fh:
+                json.dump(res, fh)
     elif len(sys.argv) >= 3:
         with open(sys.argv[1]) as fh:
             snap = json.load(fh)
