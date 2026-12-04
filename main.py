@@ -51,33 +51,30 @@ def prob(s, need):
 def rank(games):
     scored, fast, strong = [], 0, 0
     for g in games:
-        if g.get("visits", 0) >= 25000:
+        if g.get("id") is None or g.get("visits", 0) >= 25000:
             continue
         d = despike(g.get("daily_visits") or [])
         nz = sum(x > 0 for x in d)
         s, lv = theil(d)
+        visits = g.get("visits", 0)
         if nz >= 7:
             if s > 0.12 and lv > 150:
                 fast += 1
             if s > 0.05 and lv > 150:
                 strong += 1
             se = s if nz >= 10 else s * nz / 10.0
-            p = prob(se, (100000 - g["visits"]) / max(lv * 30, 1))
+            p = prob(se, (100000 - visits) / max(lv * 30, 1))
             if abs(s) < 0.02 and lv < 500:
                 p *= 0.3
         else:
             # new launch: level 700-2000 breaks out ~15% of the time, the rest rarely
-            if lv < 300:
-                p = 0.01
-            elif lv < 700:
-                p = 0.03
-            elif lv < 1200:
-                p = 0.17
-            elif lv < 2000:
-                p = 0.11
+            for top, prior in ((300, 0.01), (700, 0.03), (1200, 0.17), (2000, 0.11)):
+                if lv < top:
+                    p = prior
+                    break
             else:
                 p = 0.02
-            fv = g.get("favorites", 0) / max(g["visits"], 1)
+            fv = g.get("favorites", 0) / max(visits, 1)
             p *= (0.7 + 0.6 * min(fv / 0.08, 1.5)) * (0.8 + 0.4 * min(g.get("avg_session_min", 13) / 20, 1.5))
         scored.append((p, g["id"]))
     scored.sort(key=lambda t: -t[0])
@@ -100,9 +97,12 @@ def main():
     if ins:
         os.makedirs("/output", exist_ok=True)
         for f in sorted(ins):
-            with open(os.path.join("/input", f)) as fh:
-                snap = json.load(fh)
-            out = {"ranked": rank(snap["games"])}
+            try:
+                with open(os.path.join("/input", f)) as fh:
+                    snap = json.load(fh)
+                out = {"ranked": rank(snap["games"])}
+            except Exception:
+                out = {"ranked": []}
             with open(os.path.join("/output", f[:-3] + ".out"), "w") as fh:
                 json.dump(out, fh)
     elif len(sys.argv) >= 3:
